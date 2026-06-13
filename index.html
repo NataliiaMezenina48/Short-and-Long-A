@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Short A vs Long A - Roblox Vowel Game</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/fredoka-one@4.5.0/index.min.css">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  body {
+    font-family: 'Fredoka One', cursive;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    touch-action: none;
+  }
+
+  #game-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: url('https://image.qwenlm.ai/public_source/245920b8-ea1c-4d4a-ab24-b6f3e5d40ba0/160a81ee7-d7ac-45cb-b3ed-97c25e2f9316.png') center/cover no-repeat;
+    overflow: hidden;
+  }
+
+  #game-container::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.1);
+    z-index: 0;
+  }
+
+  #top-bar {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    padding: 10px 15px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.2) 100%);
+    backdrop-filter: blur(5px);
+  }
+
+  .stat-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.15);
+    border: 3px solid rgba(255,255,255,0.3);
+    border-radius: 12px;
+    padding: 6px 14px;
+    color: white;
+    font-size: 18px;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+  }
+
+  .stat-box .icon {
+    font-size: 22px;
+  }
+
+  .stat-box .value {
+    font-size: 22px;
+    min-width: 40px;
+    text-align: center;
+  }
+
+  #accuracy-value {
+    transition: color 0.3s;
+  }
+
+  #cards-area {
+    position: relative;
+    width: 220px;
+    height: 120px;
+    margin: 15px auto;
+    margin-bottom: 320px;
+    perspective: 1000px;
+  }
+
+  .word-card {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 180px;
+    height: 90px;
+    background: linear-gradient(145deg, #FFD93D, #F6A623);
+    border: 4px solid #E8941A;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fredoka One', cursive;
+    font-size: 24px;
+    color: #3D2B1F;
+    cursor: grab;
+    touch-action: none;
+    text-shadow: 1px 1px 0 rgba(255,255,255,0.3);
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease, opacity 0.3s;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+
+  .word-card.dragging {
+    position: fixed;
+    z-index: 1000;
+    cursor: grabbing;
+    transform: scale(1.1) !important;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.4) !important;
+    pointer-events: none;
+  }
+
+  .word-card.correct {
+    animation: popCorrect 0.4s ease forwards;
+  }
+
+  .word-card.incorrect {
+    animation: shake 0.5s ease;
+    filter: hue-rotate(-50deg) saturate(2);
+  }
+
+  @keyframes popCorrect {
+    0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    50% { transform: translate(-50%, -50%) scale(1.3); opacity: 0.8; background: #4CAF50; }
+    100% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translate(-50%, -50%) translateX(0); }
+    20% { transform: translate(-50%, -50%) translateX(-12px); }
+    40% { transform: translate(-50%, -50%) translateX(12px); }
+    60% { transform: translate(-50%, -50%) translateX(-12px); }
+    80% { transform: translate(-50%, -50%) translateX(12px); }
+  }
+
+  #heroes-area {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-end;
+    padding: 10px 15px 15px;
+    gap: 15px;
+  }
+
+  .hero-zone {
+    flex: 1;
+    max-width: 300px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    padding: 10px 10px 5px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.08);
+    border: 3px dashed rgba(255,255,255,0.4);
+    transition: all 0.3s ease;
+    min-height: 280px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-zone.drag-over {
+    background: rgba(255,255,255,0.25);
+    border-color: #FFD93D;
+    transform: scale(1.03);
+    box-shadow: 0 0 20px rgba(255,217,61,0.5);
+  }
+
+  .hero-zone .label {
+    font-family: 'Fredoka One', cursive;
+    font-size: 18px;
+    color: white;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+    background: rgba(0,0,0,0.5);
+    padding: 4px 14px;
+    border-radius: 10px;
+    z-index: 2;
+    position: absolute;
+    top: 10px;
+  }
+
+  .hero-zone .label.short-a {
+    background: linear-gradient(135deg, #FF6B6B, #EE5A24);
+  }
+
+  .hero-zone .label.long-a {
+    background: linear-gradient(135deg, #4ECDC4, #2C7A7B);
+  }
+
+  .hero-image {
+    width: 100%;
+    max-width: 240px;
+    height: auto;
+    max-height: 260px;
+    object-fit: contain;
+    filter: drop-shadow(0 5px 15px rgba(0,0,0,0.4));
+    transition: transform 0.3s ease;
+    z-index: 1;
+  }
+
+  .hero-image.jump {
+    animation: heroJump 0.5s ease;
+  }
+
+  .hero-image.dance {
+    animation: heroDance 1s ease infinite;
+  }
+
+  @keyframes heroJump {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-25px) scale(1.1); }
+  }
+
+  @keyframes heroDance {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    25% { transform: translateY(-15px) rotate(-6deg); }
+    75% { transform: translateY(-15px) rotate(6deg); }
+  }
+
+  .modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 9999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .modal {
+    background: linear-gradient(145deg, #2C3E50, #1a252f);
+    border: 5px solid #FFD93D;
+    border-radius: 24px;
+    padding: 40px 50px;
+    text-align: center;
+    max-width: 500px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    animation: modalPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  .congrats-title {
+    font-family: 'Fredoka One', cursive;
+    font-size: 56px;
+    color: #FFD93D;
+    text-shadow: 4px 4px 0px #E8941A, 0 0 30px rgba(255, 217, 61, 0.8);
+    margin: 0 0 20px 0;
+    line-height: 1.1;
+  }
+
+  .modal p {
+    font-family: 'Fredoka One', cursive;
+    font-size: 20px;
+    color: white;
+    margin-bottom: 30px;
+  }
+
+  .stat-cards {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin: 20px 0;
+    flex-wrap: wrap;
+  }
+
+  .stat-card {
+    background: rgba(255,255,255,0.1);
+    border: 3px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    padding: 10px 15px;
+    color: white;
+    font-family: 'Fredoka One', cursive;
+    font-size: 16px;
+  }
+
+  .stat-card .stat-label {
+    font-size: 12px;
+    opacity: 0.7;
+    display: block;
+  }
+
+  .stat-card .stat-value {
+    font-size: 24px;
+    color: #FFD93D;
+  }
+
+  .btn {
+    font-family: 'Fredoka One', cursive;
+    font-size: 22px;
+    padding: 14px 40px;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    background: linear-gradient(145deg, #4CAF50, #388E3C);
+    color: white;
+    box-shadow: 0 6px 0 #2E7D32, 0 8px 15px rgba(0,0,0,0.2);
+    transition: all 0.1s ease;
+    margin-top: 10px;
+  }
+
+  .btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #2E7D32, 0 4px 8px rgba(0,0,0,0.2);
+  }
+
+  .btn.restart {
+    background: linear-gradient(145deg, #FF6B6B, #EE5A24);
+    box-shadow: 0 6px 0 #C0392B, 0 8px 15px rgba(0,0,0,0.2);
+  }
+
+  .btn.restart:active {
+    box-shadow: 0 2px 0 #C0392B, 0 4px 8px rgba(0,0,0,0.2);
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes modalPop {
+    from { transform: scale(0.5); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  @media (max-width: 480px) {
+    .stat-box { padding: 4px 10px; font-size: 14px; }
+    .stat-box .value { font-size: 18px; min-width: 30px; }
+    .stat-box .icon { font-size: 18px; }
+    .word-card { width: 160px; height: 80px; font-size: 22px; }
+    #cards-area { width: 180px; height: 100px; }
+    .hero-image { max-width: 180px; max-height: 220px; }
+    .hero-zone { min-height: 240px; }
+    .hero-zone .label { font-size: 16px; }
+    .congrats-title { font-size: 42px; }
+  }
+
+  #start-screen {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 4000;
+    background: url('https://image.qwenlm.ai/public_source/245920b8-ea1c-4d4a-ab24-b6f3e5d40ba0/160a81ee7-d7ac-45cb-b3ed-97c25e2f9316.png') center/cover no-repeat;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  #start-screen::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+  }
+
+  #start-content {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 30px;
+  }
+
+  #start-content h1 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 42px;
+    color: #FFD93D;
+    text-shadow: 3px 3px 6px rgba(0,0,0,0.7);
+    margin-bottom: 15px;
+  }
+
+  #start-content p {
+    font-family: 'Fredoka One', cursive;
+    font-size: 20px;
+    color: white;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+    margin-bottom: 30px;
+    line-height: 1.4;
+  }
+
+  .start-btn {
+    font-family: 'Fredoka One', cursive;
+    font-size: 28px;
+    padding: 16px 50px;
+    border: none;
+    border-radius: 18px;
+    cursor: pointer;
+    background: linear-gradient(145deg, #4CAF50, #388E3C);
+    color: white;
+    box-shadow: 0 8px 0 #2E7D32, 0 10px 20px rgba(0,0,0,0.3);
+    transition: all 0.1s ease;
+    animation: pulse 2s ease infinite;
+  }
+
+  .start-btn:active {
+    transform: translateY(6px);
+    box-shadow: 0 2px 0 #2E7D32, 0 4px 10px rgba(0,0,0,0.3);
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+</style>
+</head>
+<body>
+
+<div id="start-screen">
+  <div id="start-content">
+    <h1>🎮 Short A vs Long A</h1>
+    <p>Help the heroes sort all 16 words!<br>Drag and drop the cards to the correct character.</p>
+    <button class="start-btn" id="start-btn">PLAY!</button>
+  </div>
+</div>
+
+<div id="game-container">
+  <div id="top-bar">
+    <div class="stat-box">
+      <span class="icon">⭐</span>
+      <span class="value" id="score-value">0</span>
+    </div>
+    <div class="stat-box">
+      <span class="icon" id="lives-display">❤️❤️❤️</span>
+    </div>
+    <div class="stat-box">
+      <span class="icon">🎯</span>
+      <span class="value" id="accuracy-value">100%</span>
+    </div>
+  </div>
+
+  <div id="cards-area"></div>
+
+  <div id="heroes-area">
+    <div class="hero-zone" id="zone-short-a" data-type="short-a">
+      <div class="label short-a">🗡️ Short A</div>
+      <img class="hero-image" id="hero-short-a" src="https://image.qwenlm.ai/public_source/245920b8-ea1c-4d4a-ab24-b6f3e5d40ba0/1eb73292d-26c1-44aa-9861-493de9693f14.png" alt="Short A Hero">
+    </div>
+    <div class="hero-zone" id="zone-long-a" data-type="long-a">
+      <div class="label long-a">🏴‍☠️ Long A</div>
+      <img class="hero-image" id="hero-long-a" src="https://image.qwenlm.ai/public_source/245920b8-ea1c-4d4a-ab24-b6f3e5d40ba0/189ec1f4f-2c6e-479f-93ce-3b2795cfa4a3.png" alt="Long A Hero">
+    </div>
+  </div>
+</div>
+
+<script>
+  const shortAWords = ['cat', 'bag', 'hat', 'map', 'fan', 'rat', 'pan', 'tap'];
+  const longAWords = ['mane', 'take', 'cake', 'lake', 'game', 'name', 'plane', 'train'];
+  const allWords = [
+    ...shortAWords.map(w => ({word: w, type: 'short-a'})), 
+    ...longAWords.map(w => ({word: w, type: 'long-a'}))
+  ];
+
+  let score = 0;
+  let lives = 3;
+  let correctCount = 0;
+  let totalAttempts = 0;
+  let gameActive = false;
+  let draggedCard = null;
+  let dragOffsetX = 0;
+  let dragOffsetY = 0;
+  
+  let wordQueue = [];
+  let audioCtx = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+  }
+
+  function playCorrectSound() {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+    osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1);
+    osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2);
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.4);
+  }
+
+  function playErrorSound() {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+    osc.frequency.setValueAtTime(150, audioCtx.currentTime + 0.15);
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.3);
+  }
+
+  function playVictorySound() {
+    if (!audioCtx) return;
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.2, audioCtx.currentTime + i * 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.15 + 0.4);
+      osc.start(audioCtx.currentTime + i * 0.15);
+      osc.stop(audioCtx.currentTime + i * 0.15 + 0.4);
+    });
+  }
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function updateCardStack() {
+    const cards = Array.from(document.querySelectorAll('#cards-area .word-card:not(.correct)'));
+    cards.forEach((card, index) => {
+      const isTop = index === cards.length - 1;
+      const offset = cards.length - 1 - index;
+      
+      if (isTop) {
+        card.style.transform = 'translate(-50%, -50%) scale(1.05) rotate(0deg)';
+        card.style.zIndex = 100;
+        card.style.opacity = '1';
+        card.style.pointerEvents = 'auto';
+        card.style.boxShadow = '0 15px 30px rgba(0,0,0,0.3), 0 6px 0 #C47A14';
+      } else {
+        const x = (offset % 3 - 1) * 6;
+        const y = (offset % 3 - 1) * 6 - offset * 3;
+        const rot = (offset % 7 - 3) * 4;
+        card.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${1 - offset * 0.03}) rotate(${rot}deg)`;
+        card.style.zIndex = 10 + index;
+        card.style.opacity = '1';
+        card.style.pointerEvents = 'none';
+        card.style.boxShadow = '0 5px 15px rgba(0,0,0,0.2), 0 6px 0 #C47A14';
+      }
+    });
+  }
+
+  function updateUI() {
+    document.getElementById('score-value').textContent = score;
+    
+    let heartsStr = '';
+    for (let i = 0; i < 3; i++) {
+      heartsStr += i < lives ? '❤️' : '🖤';
+    }
+    document.getElementById('lives-display').textContent = heartsStr;
+
+    const accuracy = totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) : 100;
+    const accEl = document.getElementById('accuracy-value');
+    accEl.textContent = accuracy + '%';
+    if (accuracy > 80) accEl.style.color = '#4CAF50';
+    else if (accuracy >= 50) accEl.style.color = '#FFD93D';
+    else accEl.style.color = '#FF6B6B';
+  }
+
+  function createCard(item) {
+    const card = document.createElement('div');
+    card.className = 'word-card';
+    card.textContent = item.word;
+    card.dataset.type = item.type;
+    card.dataset.word = item.word;
+    card.addEventListener('pointerdown', handlePointerDown);
+    return card;
+  }
+
+  function initWordQueue() {
+    wordQueue = shuffle(allWords);
+  }
+
+  function fillCards() {
+    const area = document.getElementById('cards-area');
+    while (wordQueue.length > 0) {
+      const item = wordQueue.shift();
+      const card = createCard(item);
+      area.appendChild(card);
+    }
+    void area.offsetWidth;
+    updateCardStack();
+    updateUI();
+  }
+
+  function handlePointerDown(e) {
+    if (!gameActive) return;
+    e.preventDefault();
+    initAudio();
+    
+    draggedCard = e.target.closest('.word-card');
+    if (!draggedCard || draggedCard.classList.contains('correct')) return;
+    
+    const rect = draggedCard.getBoundingClientRect();
+    dragOffsetX = e.clientX - rect.left;
+    dragOffsetY = e.clientY - rect.top;
+    
+    draggedCard.classList.add('dragging');
+    draggedCard.style.left = (e.clientX - dragOffsetX) + 'px';
+    draggedCard.style.top = (e.clientY - dragOffsetY) + 'px';
+    document.body.appendChild(draggedCard);
+    
+    updateCardStack();
+    
+    document.addEventListener('pointermove', handlePointerMove);
+    document.addEventListener('pointerup', handlePointerUp);
+    document.addEventListener('pointercancel', handlePointerUp);
+  }
+
+  function handlePointerMove(e) {
+    if (!draggedCard) return;
+    e.preventDefault();
+    draggedCard.style.left = (e.clientX - dragOffsetX) + 'px';
+    draggedCard.style.top = (e.clientY - dragOffsetY) + 'px';
+    
+    const zones = document.querySelectorAll('.hero-zone');
+    zones.forEach(zone => {
+      const rect = zone.getBoundingClientRect();
+      if (e.clientX >= rect.left && e.clientX <= rect.right && 
+          e.clientY >= rect.top && e.clientY <= rect.bottom) {
+        zone.classList.add('drag-over');
+      } else {
+        zone.classList.remove('drag-over');
+      }
+    });
+  }
+
+  function handlePointerUp(e) {
+    if (!draggedCard) return;
+    
+    document.removeEventListener('pointermove', handlePointerMove);
+    document.removeEventListener('pointerup', handlePointerUp);
+    document.removeEventListener('pointercancel', handlePointerUp);
+    
+    const zones = document.querySelectorAll('.hero-zone');
+    let droppedZone = null;
+    
+    zones.forEach(zone => {
+      zone.classList.remove('drag-over');
+      const rect = zone.getBoundingClientRect();
+      if (e.clientX >= rect.left && e.clientX <= rect.right && 
+          e.clientY >= rect.top && e.clientY <= rect.bottom) {
+        droppedZone = zone;
+      }
+    });
+    
+    if (droppedZone) {
+      const cardType = draggedCard.dataset.type;
+      const zoneType = droppedZone.dataset.type;
+      
+      totalAttempts++;
+      
+      if (cardType === zoneType) {
+        correctCount++;
+        score += 10;
+        playCorrectSound();
+        
+        const rect = draggedCard.getBoundingClientRect();
+        
+        const heroImg = droppedZone.querySelector('.hero-image');
+        heroImg.classList.remove('jump');
+        void heroImg.offsetWidth;
+        heroImg.classList.add('jump');
+        setTimeout(() => heroImg.classList.remove('jump'), 500);
+        
+        draggedCard.classList.add('correct');
+        
+        setTimeout(() => {
+          draggedCard.remove();
+          updateCardStack();
+          checkGameEnd();
+        }, 400);
+      } else {
+        lives--;
+        playErrorSound();
+        if (navigator.vibrate) navigator.vibrate(200);
+        
+        draggedCard.classList.add('incorrect');
+        
+        setTimeout(() => {
+          draggedCard.classList.remove('dragging', 'incorrect');
+          draggedCard.style.position = '';
+          draggedCard.style.left = '';
+          draggedCard.style.top = '';
+          draggedCard.style.zIndex = '';
+          draggedCard.style.pointerEvents = '';
+          
+          document.getElementById('cards-area').appendChild(draggedCard);
+          
+          updateCardStack();
+          updateUI();
+          checkGameEnd();
+        }, 500);
+      }
+    } else {
+      draggedCard.classList.remove('dragging');
+      draggedCard.style.position = '';
+      draggedCard.style.left = '';
+      draggedCard.style.top = '';
+      draggedCard.style.zIndex = '';
+      draggedCard.style.pointerEvents = '';
+      
+      document.getElementById('cards-area').appendChild(draggedCard);
+      updateCardStack();
+    }
+    
+    draggedCard = null;
+    updateUI();
+  }
+
+  function checkGameEnd() {
+    if (lives <= 0) {
+      gameActive = false;
+      showDefeatModal();
+      return;
+    }
+
+    const remaining = document.querySelectorAll('#cards-area .word-card:not(.correct)').length;
+    if (remaining === 0 && wordQueue.length === 0) {
+      gameActive = false;
+      showVictoryModal();
+    }
+  }
+
+  function showVictoryModal() {
+    playVictorySound();
+    
+    // Trigger canvas-confetti
+    confetti({
+      particleCount: 150,
+      spread: 100,
+      origin: { y: 0.6 },
+      colors: ['#FFD93D', '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4']
+    });
+    
+    let duration = 3000;
+    let end = Date.now() + duration;
+    (function frame() {
+      confetti({
+        particleCount: 5,
+        angle: 60,
+        spread: 55,
+        origin: { x: 0 },
+        colors: ['#FFD93D', '#FF6B6B', '#4ECDC4', '#45B7D1']
+      });
+      confetti({
+        particleCount: 5,
+        angle: 120,
+        spread: 55,
+        origin: { x: 1 },
+        colors: ['#FFD93D', '#FF6B6B', '#4ECDC4', '#45B7D1']
+      });
+      if (Date.now() < end) {
+        requestAnimationFrame(frame);
+      }
+    }());
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal">
+        <h1 class="congrats-title">Congratulations!</h1>
+        <p>You successfully sorted all the words!</p>
+        <div class="stat-cards">
+          <div class="stat-card">
+            <span class="stat-label">Score</span>
+            <span class="stat-value">⭐ ${score}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Accuracy</span>
+            <span class="stat-value">🎯 ${totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) : 100}%</span>
+          </div>
+        </div>
+        <button class="btn" id="play-again-btn">Play Again</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    
+    document.getElementById('play-again-btn').addEventListener('click', () => {
+      overlay.remove();
+      restartGame();
+    });
+  }
+
+  function showDefeatModal() {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal">
+        <h2 style="font-size: 36px; color: #FF6B6B; margin-bottom: 15px;">Game Over</h2>
+        <p>Try again!</p>
+        <div class="stat-cards">
+          <div class="stat-card">
+            <span class="stat-label">Score</span>
+            <span class="stat-value">⭐ ${score}</span>
+          </div>
+        </div>
+        <button class="btn restart" id="restart-btn">Restart</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    
+    document.getElementById('restart-btn').addEventListener('click', () => {
+      overlay.remove();
+      restartGame();
+    });
+  }
+
+  function restartGame() {
+    score = 0;
+    lives = 3;
+    correctCount = 0;
+    totalAttempts = 0;
+    gameActive = true;
+    
+    const existingModals = document.querySelectorAll('.modal-overlay');
+    existingModals.forEach(m => m.remove());
+    
+    document.getElementById('hero-short-a').classList.remove('dance');
+    document.getElementById('hero-long-a').classList.remove('dance');
+    document.getElementById('cards-area').innerHTML = '';
+    
+    initWordQueue();
+    updateUI();
+    fillCards();
+  }
+
+  document.getElementById('start-btn').addEventListener('click', () => {
+    initAudio();
+    document.getElementById('start-screen').style.display = 'none';
+    gameActive = true;
+    initWordQueue();
+    updateUI();
+    fillCards();
+  });
+</script>
+
+</body>
+</html>
+
